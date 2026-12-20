@@ -1,0 +1,30 @@
+{
+  "name": "@ownpass/web-core",
+  "version": "0.1.0",
+  "description": "The OwnPass client code without a user interface: API client, cryptography, login flow and vault logic",
+  "license": "SEE LICENSE IN LICENSE.md",
+  "type": "module",
+  "repository": { "type": "git", "url": "git+https://github.com/ownpass/web-core.git" },
+  "exports": {
+    "./*": { "types": "./dist/*.d.ts", "default": "./dist/*.js" },
+    "./vault/builtinTypes.json": "./dist/vault/builtinTypes.json"
+  },
+  "files": ["dist"],
+  "sideEffects": false,
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "prepare": "npm run build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "libsodium-wrappers-sumo": "^0.8.4",
+    "qrcode-generator": "^2.0.4"
+  },
+  "devDependencies": {
+    "@types/libsodium-wrappers-sumo": "^0.7.8",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}
