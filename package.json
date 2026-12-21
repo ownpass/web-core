@@ -1,18 +1,30 @@
 {
   "name": "@ownpass/web-core",
-  "version": "0.1.0",
-  "description": "The OwnPass client code without a user interface: API client, cryptography, login flow and vault logic",
+  "version": "0.2.0",
+  "description": "The OwnPass client code: API client, cryptography, login flow, vault logic and the screens shared by the web app and the extension",
   "license": "SEE LICENSE IN LICENSE.md",
   "type": "module",
-  "repository": { "type": "git", "url": "git+https://github.com/ownpass/web-core.git" },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ownpass/web-core.git"
+  },
   "exports": {
-    "./*": { "types": "./dist/*.d.ts", "default": "./dist/*.js" },
+    "./css/app.css": "./dist/css/app.css",
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
     "./vault/builtinTypes.json": "./dist/vault/builtinTypes.json"
   },
-  "files": ["dist"],
-  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "sideEffects": [
+    "./dist/ui/*.js",
+    "./dist/css/*"
+  ],
   "scripts": {
-    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json && cp -r src/css dist/css",
     "prepare": "npm run build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
@@ -25,6 +37,12 @@
     "@types/libsodium-wrappers-sumo": "^0.7.8",
     "@types/node": "^26.6.12",
     "typescript": "^7.1.2",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "@ownpass/design-system": "git+https://github.com/ownpass/design-system.git#v0.2.1",
+    "lit": "^3.3.3"
+  },
+  "peerDependencies": {
+    "@ownpass/design-system": "^0.2.1",
+    "lit": "^3.0.0"
   }
 }

@@ -22,7 +22,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - run: npm ci --ignore-scripts
+      - run: npm ci
       - run: npm run typecheck
       - run: VECTORS="$PWD/docs-repo/test-vectors/crypto-v1.json" npm test
       - run: npm run build

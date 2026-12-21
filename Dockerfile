@@ -2,7 +2,7 @@
 FROM node:24-alpine
 WORKDIR /app
 RUN apk add --no-cache git
-COPY package.json package-lock.json* ./
-RUN npm install --ignore-scripts
+# The sources come first: installing runs the build (prepare), and fetching the design system builds that too.
 COPY . .
+RUN npm install
 CMD ["sh", "-c", "npm run typecheck && npm test && npm run build"]
