@@ -1,5 +1,5 @@
 import { csvRecords } from './csv.ts';
-import { item, type ImportFile, type ImportItem } from './types.ts';
+import { authenticator, item, type ImportFile, type ImportItem } from './types.ts';
 
 interface Template {
     type: string;
@@ -60,21 +60,22 @@ function secureNote(name: string, body: string, notes: string[]): ImportItem {
 }
 
 export function readLastpass(rows: string[][]): ImportFile {
-    const items = csvRecords(rows).map((row) => {
+    const items = csvRecords(rows).flatMap((row) => {
         const name = row.name || 'Untitled';
         const folder = row.grouping && row.grouping !== '(none)' ? [`Folder: ${row.grouping}`] : [];
         if (row.url === 'http://sn') {
             return secureNote(name, row.extra ?? '', folder);
         }
 
-        return item('login', name, {
+        const login = item('login', name, {
             username: row.username ?? '',
             password: row.password ?? '',
             // LastPass writes "http://" for a login without an address.
             url: row.url === 'http://' ? '' : row.url ?? '',
-            otp: row.totp ?? '',
             note: row.extra ?? '',
         }, folder);
+
+        return [login, ...authenticator(name, row.totp ?? '', row.username ?? '')];
     });
 
     return { source: 'LastPass', items, warnings: ['A LastPass file holds no attachments and no password history.'] };

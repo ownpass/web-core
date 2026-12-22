@@ -92,7 +92,8 @@ describe('readImportFile: LastPass', () => {
 
         const file = await readImportFile(bytes(source));
 
-        expect(file.items).toEqual([{ type: 'login', name: 'Mail', fields: { username: 'ann', password: 'hunter2', url: 'https://example.com', otp: 'JBSWY3DPEHPK3PXP', note: 'a note\nFolder: Work' } }]);
+        expect(file.items).toEqual([{ type: 'login', name: 'Mail', fields: { username: 'ann', password: 'hunter2', url: 'https://example.com', note: 'a note\nFolder: Work' } },
+            { type: 'mfa', name: 'Mail', fields: { otp: 'JBSWY3DPEHPK3PXP', account: 'ann' } }]);
     });
 
     it('turns a credit card note into a card', async () => {
@@ -127,6 +128,15 @@ describe('readImportFile: Proton Pass', () => {
         const file = await readImportFile(archive);
 
         expect(file.items).toEqual([{ type: 'login', name: 'Mail', fields: { username: 'ann', password: 'hunter2', url: 'https://a.test', otherUrls: 'https://b.test', note: 'E-mail: ann@example.com' } }]);
+    });
+
+    it('makes a separate authenticator for a one-time code', async () => {
+        const source = proton(protonLogin({ itemUsername: 'ann', totpUri: 'JBSWY3DPEHPK3PXP' }));
+
+        const file = await readImportFile(bytes(source));
+
+        expect(file.items).toEqual([{ type: 'login', name: 'Mail', fields: { username: 'ann' } },
+            { type: 'mfa', name: 'Mail', fields: { otp: 'JBSWY3DPEHPK3PXP', account: 'ann' } }]);
     });
 
     it('leaves out what is in the trash', async () => {

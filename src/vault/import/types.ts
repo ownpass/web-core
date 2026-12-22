@@ -30,3 +30,8 @@ export function item(type: string, name: string, fields: Record<string, string>,
 
     return { type, name, fields: Object.fromEntries(Object.entries(all).filter(([, value]) => value !== '')) };
 }
+
+/** A one-time code is an item of its own, next to the login it came with. Nothing when there is no code. */
+export function authenticator(name: string, otp: string, account: string): ImportItem[] {
+    return otp ? [item('mfa', name, { otp, account })] : [];
+}

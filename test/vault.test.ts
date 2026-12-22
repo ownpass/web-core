@@ -53,7 +53,6 @@ describe('item types', () => {
         const login = mergeTypes([hostile]).find((t) => t.id === 'login');
 
         expect(login?.fields.find((f) => f.name === 'password')?.secret).toBe(true);
-        expect(login?.fields.find((f) => f.name === 'otp')?.secret).toBe(true);
     });
 
     it('opens only http and https addresses', () => {

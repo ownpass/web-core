@@ -1,5 +1,5 @@
 import { csvRecords } from './csv.ts';
-import { count, isObject, item, list, text, type ImportFile, type ImportItem } from './types.ts';
+import { authenticator, count, isObject, item, list, text, type ImportFile, type ImportItem } from './types.ts';
 
 const TRASHED = 2;
 
@@ -37,7 +37,7 @@ function custom(fields: unknown): { lines: string[]; otp: string } {
     return { lines, otp };
 }
 
-function convert(data: Record<string, unknown>, aliasEmail: string): ImportItem {
+function convert(data: Record<string, unknown>, aliasEmail: string): ImportItem[] {
     const meta = isObject(data.metadata) ? data.metadata : {};
     const content = isObject(data.content) ? data.content : {};
     const name = text(meta.name) || 'Untitled';
@@ -54,43 +54,44 @@ function convert(data: Record<string, unknown>, aliasEmail: string): ImportItem 
             const [url = '', ...others] = list(content.urls).map(text).filter((u) => u !== '');
             const otp = text(content.totpUri);
 
-            return item('login', name, {
+            const login = item('login', name, {
                 username: username || email,
                 password: text(content.password),
                 url,
                 otherUrls: others.join('\n'),
-                otp: otp || own.otp,
                 note,
             }, [...(username && email ? [`E-mail: ${email}`] : []), ...extras, ...(otp && own.otp ? [`One-time code: ${own.otp}`] : [])]);
+
+            return [login, ...authenticator(name, otp || own.otp, username || email)];
         }
-        case 'note': return item('note', name, { text: note }, lines());
-        case 'alias': return item('note', name, { text: note }, lines(...(aliasEmail ? [`Alias: ${aliasEmail}`] : [])));
-        case 'creditCard': return item('card', name, {
+        case 'note': return [item('note', name, { text: note }, lines())];
+        case 'alias': return [item('note', name, { text: note }, lines(...(aliasEmail ? [`Alias: ${aliasEmail}`] : [])))];
+        case 'creditCard': return [item('card', name, {
             holder: text(content.cardholderName),
             number: text(content.number),
             cvc: text(content.verificationNumber),
             expiry: expiry(text(content.expirationDate)),
             pin: text(content.pin),
             note,
-        }, lines());
+        }, lines())];
         case 'identity': {
             const address = ['streetAddress', 'zipOrPostalCode', 'city', 'stateOrProvince', 'countryOrRegion'];
             const used = ['fullName', 'email', 'phoneNumber', 'birthdate', ...address];
             const birthday = text(content.birthdate);
             const isDate = /^\d{4}-\d{2}-\d{2}$/.test(birthday);
 
-            return item('contact', name, {
+            return [item('contact', name, {
                 name: text(content.fullName),
                 email: text(content.email),
                 phone: text(content.phoneNumber),
                 address: address.map((key) => text(content[key])).filter((v) => v !== '').join('\n'),
                 birthday: isDate ? birthday : '',
                 note,
-            }, lines(...(birthday && !isDate ? [`Date of birth: ${birthday}`] : []), ...leftover(content, used)));
+            }, lines(...(birthday && !isDate ? [`Date of birth: ${birthday}`] : []), ...leftover(content, used)))];
         }
-        case 'sshKey': return item('ssh', name, { private: text(content.privateKey), public: text(content.publicKey), note }, lines());
-        case 'wifi': return item('wifi', name, { network: text(content.ssid), password: text(content.password), note }, lines());
-        default: return item('note', name, { text: note }, lines(...leftover(content, ['sections'])));
+        case 'sshKey': return [item('ssh', name, { private: text(content.privateKey), public: text(content.publicKey), note }, lines())];
+        case 'wifi': return [item('wifi', name, { network: text(content.ssid), password: text(content.password), note }, lines())];
+        default: return [item('note', name, { text: note }, lines(...leftover(content, ['sections'])))];
     }
 }
 
@@ -117,8 +118,8 @@ export function readProtonJson(data: Record<string, unknown>): ImportFile {
                 continue;
             }
             const converted = convert(raw.data, text(raw.aliasEmail));
-            if (vaults.length > 1) keepVault(converted, text(vault.name));
-            items.push(converted);
+            if (vaults.length > 1) converted.forEach((made) => keepVault(made, text(vault.name)));
+            items.push(...converted);
             if (isObject(raw.data.content) && list(raw.data.content.passkeys).length) passkeys++;
             if (list(raw.files).length) files++;
         }
@@ -136,7 +137,7 @@ export function readProtonJson(data: Record<string, unknown>): ImportFile {
 export function readProtonCsv(rows: string[][]): ImportFile {
     const records = csvRecords(rows);
     const severalVaults = new Set(records.map((r) => r.vault)).size > 1;
-    const items = records.map((row) => {
+    const items = records.flatMap((row) => {
         const type = row.type ?? '';
         let content: Record<string, unknown> = {};
         let note = row.note ?? '';
@@ -156,7 +157,7 @@ export function readProtonCsv(rows: string[][]): ImportFile {
             content = { itemEmail: row.email, itemUsername: row.username, password: row.password, totpUri: row.totp, urls: (row.url ?? '').split(', ') };
         }
         const converted = convert({ type, metadata: { name: row.name, note }, content: type === 'alias' || type === 'note' ? {} : content }, row.email ?? '');
-        if (severalVaults && row.vault) keepVault(converted, row.vault);
+        if (severalVaults && row.vault) converted.forEach((made) => keepVault(made, row.vault as string));
 
         return converted;
     });
