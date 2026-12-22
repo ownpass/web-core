@@ -28,7 +28,7 @@ export async function authProof(password: string): Promise<string> {
 }
 
 /** The title of a page. The action, if any, must carry `slot="action"`. */
-export const pageHead = (title: string, action?: TemplateResult, text?: string): TemplateResult => html`<op-page-head flush sticky heading=${title}>${text ?? ''}${action ?? ''}</op-page-head>`;
+export const pageHead = (title: string, action?: TemplateResult, text?: string): TemplateResult => html`<op-page-head sticky heading=${title}>${text ?? ''}${action ?? ''}</op-page-head>`;
 
 export const longDate = (iso: string): string => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 
