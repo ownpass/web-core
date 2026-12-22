@@ -3,6 +3,7 @@ import type { AccountKeys } from '../api/types.ts';
 import { toB64u } from '../crypto/encoding.ts';
 import { aad, deriveRecovery, deriveRoot, parseRecoveryKey } from '../crypto/keys.ts';
 import { assertKdf, decrypt, encrypt, initCrypto, randomBytes } from '../crypto/primitives.ts';
+import { rewrapGrants } from '../vault/emergency.ts';
 import type { Sharing } from '../vault/sharing.ts';
 import type { ApiRecord } from '../vault/vault.ts';
 import { openKeys, type Unlocked } from './login.ts';
@@ -91,14 +92,15 @@ export async function rotateVaultKey(api: ApiClient, me: Unlocked, sharing: Shar
     if (options.full) await sharing.loadDirectory();
 
     for (let attempt = 1; ; attempt++) {
+        const emergencyGrants = await rewrapGrants(api, { accountId, secretKey, oldKey, newKey });
         const records = [];
         for (const record of await ownRecords(api)) records.push(await rewrap(sharing, record, oldKey, newKey, options.full));
         try {
-            await api.post('/v1/account/rotate-keys', { ...account, records });
+            await api.post('/v1/account/rotate-keys', { ...account, records, ...(emergencyGrants.length ? { emergencyGrants } : {}) });
             break;
         } catch (error) {
             if (error instanceof ApiError && error.status < 500) {
-                if (error.code === 'revision_conflict' && attempt < ATTEMPTS) continue;
+                if ((error.code === 'revision_conflict' || error.code === 'grants_mismatch') && attempt < ATTEMPTS) continue;
                 throw error;
             }
             // No clear answer. Ask which key the server has now.

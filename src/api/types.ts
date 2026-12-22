@@ -27,6 +27,10 @@ export interface ServerInfo {
     setupRequired: boolean;
     registration: 'invitation';
     cryptoSuite: number;
+    /** Whether the server fetches website icons. Absent on servers from before it did. */
+    icons?: boolean;
+    /** Whether trusted contacts are offered. Absent on servers from before they existed. */
+    emergencyAccess?: boolean;
     limits: { maxKeyLength: number; maxDataLength: number; tombstoneRetentionDays: number };
 }
 

@@ -4,7 +4,9 @@ import { rotateVaultKey, type RotateOptions } from '../src/auth/rotate.ts';
 import { unlockVault } from '../src/auth/unlock.ts';
 import { toB64u } from '../src/crypto/encoding.ts';
 import { aad, deriveRecovery, deriveRoot, formatRecoveryKey } from '../src/crypto/keys.ts';
-import { encrypt, randomBytes, type Kdf } from '../src/crypto/primitives.ts';
+import { encrypt, randomBytes, x25519PublicKey, type Kdf } from '../src/crypto/primitives.ts';
+import { Emergency } from '../src/vault/emergency.ts';
+import { MemoryPinStore, Pins } from '../src/vault/pins.ts';
 import { Sharing } from '../src/vault/sharing.ts';
 import type { Item, Vault } from '../src/vault/vault.ts';
 import { FakeVaultServer, makeUser, type TestUser } from '../src/testing/fakeVaultServer.ts';
@@ -54,7 +56,34 @@ beforeEach(async () => {
 const rotate = () => rotateVaultKey(server.client(ann), ann.unlocked, sharing, options);
 const stored = () => server.records.get(item.id)!;
 
+const trustBob = async () => {
+    const { id, publicKey } = bob.unlocked.account;
+    await new Emergency(server.client(ann), ann.unlocked, vault.pins).add({ id, publicKey }, 14, 'proof');
+};
+
 describe('rotateVaultKey', () => {
+    it('wraps the new vault key for a trusted contact', async () => {
+        await trustBob();
+
+        await rotate();
+        server.grants[0]!.status = 'released';
+        const contact = new Emergency(server.client(bob), bob.unlocked, new Pins(new MemoryPinStore()));
+        const opened = await contact.open((await contact.list()).received[0]!);
+
+        expect(opened.items.map((i) => i.fields.text)).toEqual(['secret']);
+    });
+
+    it('refuses to rotate when the server offers another key for a trusted contact', async () => {
+        await trustBob();
+        server.forgedKeys.set(bob.unlocked.account.id, toB64u(await x25519PublicKey(randomBytes(32))));
+        const grantKey = server.grants[0]!.key;
+
+        const result = rotate();
+
+        await expect(result).rejects.toThrow(/does not match/);
+        expect(server.grants[0]!.key).toBe(grantKey);
+    });
+
     it('moves the vault to a new key that the password and the recovery key both open', async () => {
         const data = stored().data;
 

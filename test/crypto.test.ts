@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { fromHex, toB64u, toHex, utf8 } from '../src/crypto/encoding.ts';
-import { aad, deriveRecovery, deriveRoot, fingerprint, formatRecoveryKey, parseRecoveryKey, unwrapShare, uuidv7, wrapForRecipient } from '../src/crypto/keys.ts';
+import { aad, deriveRecovery, deriveRoot, fingerprint, formatRecoveryKey, parseRecoveryKey, unwrapShare, uuidv7, reopenGrant, unwrapGrant, wrapForContact, wrapForRecipient } from '../src/crypto/keys.ts';
 import { assertKdf, decrypt, encrypt, initCrypto, x25519PublicKey } from '../src/crypto/primitives.ts';
 import { padPayload, parsePayload } from '../src/crypto/payload.ts';
 
@@ -52,6 +52,19 @@ describe('crypto-spec test vectors', () => {
         expect(wrapped).toBe(output.shareKey);
         const itemKey = await unwrapShare(wrapped, input.accountId, ownerPublic, input.recipient.accountId, bytes(input.recipient.secretKey), input.itemId);
         expect(toHex(itemKey)).toBe(input.itemKey);
+    });
+
+    it('wraps the vault key for a trusted contact, who opens it, and so can the owner', async () => {
+        const contactPublic = await x25519PublicKey(bytes(input.recipient.secretKey));
+        const ownerPublic = await x25519PublicKey(bytes(input.accountSecretKey));
+        const wrapped = await wrapForContact(bytes(input.vaultKey), input.accountId, bytes(input.accountSecretKey), input.recipient.accountId, contactPublic, input.grantId, nonce('emergencyKey'));
+
+        const opened = await unwrapGrant(wrapped, input.accountId, ownerPublic, input.recipient.accountId, bytes(input.recipient.secretKey), input.grantId);
+        const reopened = await reopenGrant(wrapped, input.accountId, bytes(input.accountSecretKey), input.recipient.accountId, contactPublic, input.grantId);
+
+        expect(wrapped).toBe(output.emergencyKey);
+        expect(toHex(opened)).toBe(input.vaultKey);
+        expect(toHex(reopened)).toBe(input.vaultKey);
     });
 
     it('formats and parses the recovery key', async () => {

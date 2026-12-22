@@ -25,6 +25,15 @@ export interface StoredRecord {
     ended?: string[];
 }
 
+export interface StoredGrant {
+    id: string;
+    ownerId: string;
+    contactId: string;
+    waitDays: number;
+    key: string;
+    status: 'ready' | 'requested' | 'released';
+}
+
 export interface TestUser {
     name: string;
     unlocked: Unlocked;
@@ -55,6 +64,9 @@ export async function makeUser(name: string): Promise<TestUser> {
 /** The record, share and directory endpoints of openapi.yaml of ownpass/spec, as far as the client uses them. */
 export class FakeVaultServer {
     records = new Map<string, StoredRecord>();
+    grants: StoredGrant[] = [];
+    /** A public key this server hands out instead of the real one of an account. */
+    forgedKeys = new Map<string, string>();
     log: string[] = [];
     /** Answer 410 to the next request that carries a cursor. */
     expireCursor = false;
@@ -106,6 +118,11 @@ export class FakeVaultServer {
         const sent = new Map<string, any>(body.records.map((r: any) => [r.id, r]));
         if (live.length !== sent.size || live.some((r) => sent.get(r.id)?.expectedRevision !== r.revision)) return problem(409, 'revision_conflict');
 
+        const grants = this.grants.filter((g) => g.ownerId === me);
+        const wrapped = new Map<string, string>((body.emergencyGrants ?? []).map((g: any) => [g.id, g.key]));
+        if (grants.length !== wrapped.size || grants.some((g) => !wrapped.has(g.id))) return problem(409, 'grants_mismatch');
+        for (const grant of grants) grant.key = wrapped.get(grant.id)!;
+
         for (const record of live) {
             const next = sent.get(record.id);
             record.key = next.key;
@@ -119,6 +136,42 @@ export class FakeVaultServer {
         if (this.loseRotation === 'after') throw new TypeError('Failed to fetch');
 
         return new Response(null, { status: 204 });
+    }
+
+    private person(id: string) {
+        const { name, email, publicKey } = this.user(id)!.unlocked.account;
+
+        return { id, name, email, publicKey: this.forgedKeys.get(id) ?? publicKey };
+    }
+
+    private grantView(grant: StoredGrant, viewerId: string) {
+        return {
+            id: grant.id, owner: this.person(grant.ownerId), contact: this.person(grant.contactId), waitDays: grant.waitDays,
+            status: grant.status, requestedAt: null, availableAt: null, createdAt: NOW, ...(grant.ownerId === viewerId ? { key: grant.key } : {}),
+        };
+    }
+
+    private emergency(me: string, method: string, path: string, body: any): Response {
+        if (path === '/v1/emergency-access' && method === 'GET') {
+            const of = (pick: (g: StoredGrant) => string) => this.grants.filter((g) => pick(g) === me).map((g) => this.grantView(g, me));
+
+            return json(200, { granted: of((g) => g.ownerId), received: of((g) => g.contactId) });
+        }
+        if (path === '/v1/emergency-access') {
+            const grant: StoredGrant = { id: body.id, ownerId: me, contactId: body.contactId, waitDays: body.waitDays, key: body.key, status: 'ready' };
+            this.grants.push(grant);
+
+            return json(201, this.grantView(grant, me));
+        }
+        const grant = this.grants.find((g) => path === `/v1/emergency-access/${g.id}/vault` && g.contactId === me);
+        if (!grant) return problem(404, 'not_found');
+        if (grant.status !== 'released') return problem(403, 'not_released');
+        const records = [...this.records.values()].filter((r) => r.ownerId === grant.ownerId && r.deletedAt === null);
+
+        return json(200, {
+            ownerId: grant.ownerId, ownerPublicKey: this.person(grant.ownerId).publicKey, key: grant.key, next: null,
+            records: records.map((r) => ({ id: r.id, revision: r.revision, key: r.key, data: r.data, updatedAt: NOW })),
+        });
     }
 
     private view(record: StoredRecord, viewerId: string) {
@@ -150,6 +203,7 @@ export class FakeVaultServer {
                 ? json(200, { accountId: me, recoveryProtectedVaultKey: account.recoveryProtectedVaultKey })
                 : problem(401, 'invalid_credentials');
         }
+        if (target.pathname.startsWith('/v1/emergency-access')) return this.emergency(me, method, target.pathname, body);
         if (target.pathname === '/v1/account/rotate-keys') return this.rotateKeys(me, body);
         if (target.pathname === '/v1/directory') {
             return json(200, { items: this.users.map((u) => u.unlocked.account).map(({ id, name, email, publicKey }) => ({ id, name, email, publicKey })), nextCursor: null });

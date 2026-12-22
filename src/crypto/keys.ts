@@ -36,6 +36,7 @@ export const aad = {
     itemKey: (ownerId: string, recordId: string) => `ownpass/v1/item-key:${ownerId}:${recordId}`,
     itemData: (ownerId: string, recordId: string) => `ownpass/v1/item-data:${ownerId}:${recordId}`,
     shareKey: (ownerId: string, recipientId: string, recordId: string) => `ownpass/v1/share-key:${ownerId}:${recipientId}:${recordId}`,
+    emergencyKey: (ownerId: string, contactId: string, grantId: string) => `ownpass/v1/emergency-key:${ownerId}:${contactId}:${grantId}`,
 };
 
 // ---- Recovery key (crypto-spec 5.6)
@@ -146,6 +147,35 @@ export async function unwrapShare(shareKey: string, ownerId: string, ownerPublic
     const wrap = await shareWrapKey(recipientSecret, ownerPublic, ownerId, recipientId, recordId, ownerPublic, recipientPublic);
 
     return decrypt(wrap, shareKey, aad.shareKey(ownerId, recipientId, recordId));
+}
+
+// ---- Emergency access (crypto-spec 7.10)
+
+async function emergencyWrapKey(secretKey: Uint8Array, otherPublic: Uint8Array, ownerId: string, contactId: string, grantId: string, ownerPublic: Uint8Array, contactPublic: Uint8Array) {
+    const shared = await x25519(secretKey, otherPublic);
+
+    return hkdf(shared, `ownpass/v1/emergency:${ownerId}:${contactId}:${grantId}:${toHex(ownerPublic)}:${toHex(contactPublic)}`);
+}
+
+/** The owner wraps their vault key for a trusted contact. */
+export async function wrapForContact(vaultKey: Uint8Array, ownerId: string, ownerSecret: Uint8Array, contactId: string, contactPublic: Uint8Array, grantId: string, nonce?: Uint8Array): Promise<string> {
+    const wrap = await emergencyWrapKey(ownerSecret, contactPublic, ownerId, contactId, grantId, await x25519PublicKey(ownerSecret), contactPublic);
+
+    return encrypt(wrap, vaultKey, aad.emergencyKey(ownerId, contactId, grantId), nonce);
+}
+
+/** The owner opens a grant again, which only works with the contact's key it was made for. */
+export async function reopenGrant(grantKey: string, ownerId: string, ownerSecret: Uint8Array, contactId: string, contactPublic: Uint8Array, grantId: string): Promise<Uint8Array> {
+    const wrap = await emergencyWrapKey(ownerSecret, contactPublic, ownerId, contactId, grantId, await x25519PublicKey(ownerSecret), contactPublic);
+
+    return decrypt(wrap, grantKey, aad.emergencyKey(ownerId, contactId, grantId));
+}
+
+/** The contact unwraps the owner's vault key. */
+export async function unwrapGrant(grantKey: string, ownerId: string, ownerPublic: Uint8Array, contactId: string, contactSecret: Uint8Array, grantId: string): Promise<Uint8Array> {
+    const wrap = await emergencyWrapKey(contactSecret, ownerPublic, ownerId, contactId, grantId, ownerPublic, await x25519PublicKey(contactSecret));
+
+    return decrypt(wrap, grantKey, aad.emergencyKey(ownerId, contactId, grantId));
 }
 
 export { fromB64u, fromHex };

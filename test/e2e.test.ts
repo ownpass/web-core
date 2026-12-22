@@ -5,6 +5,11 @@ import { proveRecoveryKey, resetPassword } from '../src/auth/recovery.ts';
 import { rotateVaultKey } from '../src/auth/rotate.ts';
 import { lookupInvitation, register, serverInfo } from '../src/auth/register.ts';
 import { initCrypto } from '../src/crypto/primitives.ts';
+import { Emergency } from '../src/vault/emergency.ts';
+import { MemoryPinStore, Pins } from '../src/vault/pins.ts';
+import { deriveRoot } from '../src/crypto/keys.ts';
+import { toB64u } from '../src/crypto/encoding.ts';
+import type { Kdf } from '../src/crypto/primitives.ts';
 import { Sharing } from '../src/vault/sharing.ts';
 import { Vault, type SeenStore } from '../src/vault/vault.ts';
 
@@ -42,12 +47,14 @@ const lastMail = async (to: string, pattern: RegExp): Promise<string> => {
 };
 
 run('against a real server', () => {
+    const proof = async (password: string) => toB64u((await deriveRoot(password, (await api.get<{ kdf: Kdf }>('/v1/account/keys')).kdf)).authKey);
     const api = new ApiClient((input, init) => fetch(`${url}${String(input)}`, init));
     const devices = new MemoryDevices();
     const email = `walter-${Date.now()}@example.com`;
     let recoveryKey = '';
     let me: Unlocked;
     const sam = { email: '', token: '' };
+    let theirSession: { api: ApiClient; unlocked: Unlocked };
 
     beforeAll(async () => { await initCrypto(); });
 
@@ -154,6 +161,7 @@ run('against a real server', () => {
         const code = await flow.registerDevice('Sam browser');
         const done = await flow.activate((code as { deviceId: string }).deviceId, await lastMail(sam.email, /code is ([0-9]{6,8})/i));
         if (done.kind !== 'done') throw new Error('Sam could not log in');
+        theirSession = { api: theirApi, unlocked: done.unlocked };
         const mine = new Vault(api, me, new MemorySeen());
         const theirs = new Vault(theirApi, done.unlocked, new MemorySeen());
         const sharing = new Sharing(api, mine, me.secretKey);
@@ -199,6 +207,29 @@ run('against a real server', () => {
         expect(after.items.size).toBe(before.size + 2);
         for (const [id, fields] of before) expect(after.items.get(id)?.fields).toEqual(fields);
         expect(after.items.get(shared.id)?.shares).toHaveLength(1);
+    });
+
+    it('names a trusted contact who asks for access and is refused, and keeps the grant through a key rotation', async () => {
+        const vault = new Vault(api, me, new MemorySeen());
+        const sharing = new Sharing(api, vault, me.secretKey);
+        await sharing.loadDirectory();
+        await vault.sync();
+        const mine = new Emergency(api, me, vault.pins);
+        const theirs = new Emergency(theirSession.api, theirSession.unlocked, new Pins(new MemoryPinStore()));
+        const contact = (await sharing.search('sam'))[0]!;
+
+        const grant = await mine.add(contact, 2, await proof('first long password'));
+        await theirs.request(grant.id);
+        const requested = (await mine.list()).granted[0]!;
+        const early = theirs.open((await theirs.list()).received[0]!);
+        await expect(early).rejects.toMatchObject({ code: 'not_released' });
+        await mine.refuse(grant.id);
+        await rotateVaultKey(api, me, sharing, { password: 'first long password', recoveryKey, full: false });
+        const after = (await mine.list()).granted[0]!;
+
+        expect(requested.status).toBe('requested');
+        expect(after.status).toBe('ready');
+        expect(after.key).not.toBe(requested.key);
     });
 
     it('recovers the account with the recovery key and a new password', async () => {

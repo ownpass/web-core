@@ -23,7 +23,7 @@ Every file is a subpath of the package:
 | `api/` | The HTTP client with token refresh, and the types of the API. |
 | `crypto/` | Key derivation, the key hierarchy, encrypted strings and payloads, on libsodium. |
 | `auth/` | Registration, login with device approval, unlock, recovery and key rotation. |
-| `vault/` | Records, item types, sharing, groups, pins, TOTP, barcodes, password generators, import and export. |
+| `vault/` | Records, item types, sharing, groups, emergency access, pins, TOTP, barcodes, password generators, import and export. |
 | `testing/` | Fake servers for tests of code that uses the client. Not for production. |
 
 Tokens live in memory only. Where the package needs storage (the device id, pins, seen revisions) it takes a
