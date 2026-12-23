@@ -6,6 +6,8 @@ All notable changes to OwnPass web core are listed here. The format is based on
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-23
+
 ### Added
 
 - A `compact` mode of the generator for narrow and low spaces.
@@ -50,7 +52,8 @@ All notable changes to OwnPass web core are listed here. The format is based on
 
 - The client code of the web app as a package of its own.
 
-[Unreleased]: https://github.com/ownpass/web-core/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/ownpass/web-core/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/ownpass/web-core/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/ownpass/web-core/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/ownpass/web-core/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/ownpass/web-core/compare/v0.2.0...v0.3.0
