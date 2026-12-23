@@ -6,6 +6,10 @@ All notable changes to OwnPass web core are listed here. The format is based on
 
 ## [Unreleased]
 
+### Added
+
+- A `compact` mode of the generator for narrow and low spaces.
+
 ## [0.4.0] - 2026-12-23
 
 ### Changed
