@@ -1,6 +1,6 @@
 {
   "name": "@ownpass/web-core",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "The OwnPass client code: API client, cryptography, login flow, vault logic and the screens shared by the web app and the extension",
   "license": "SEE LICENSE IN LICENSE.md",
   "type": "module",

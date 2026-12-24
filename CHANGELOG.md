@@ -6,6 +6,12 @@ All notable changes to OwnPass web core are listed here. The format is based on
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-24
+
+### Fixed
+
+- A very long item name no longer widens the list of items. It is cut off with an ellipsis.
+
 ## [0.5.0] - 2026-12-23
 
 ### Added
