@@ -95,10 +95,9 @@ function convert(data: Record<string, unknown>, aliasEmail: string): ImportItem[
     }
 }
 
-/** OwnPass has no vaults to put items in, so the name of theirs is kept with the item. */
+/** A vault of theirs becomes a folder. */
 function keepVault(converted: ImportItem, vault: string): void {
-    const field = converted.type === 'note' ? 'text' : 'note';
-    converted.fields[field] = [converted.fields[field], `Vault: ${vault}`].filter(Boolean).join('\n');
+    if (vault) converted.folder = [vault];
 }
 
 /** data.json of a Proton Pass export. */

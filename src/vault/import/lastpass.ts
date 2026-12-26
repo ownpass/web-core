@@ -62,9 +62,11 @@ function secureNote(name: string, body: string, notes: string[]): ImportItem {
 export function readLastpass(rows: string[][]): ImportFile {
     const items = csvRecords(rows).flatMap((row) => {
         const name = row.name || 'Untitled';
-        const folder = row.grouping && row.grouping !== '(none)' ? [`Folder: ${row.grouping}`] : [];
+        // LastPass writes a folder inside a folder as "Outer\Inner".
+        const path = row.grouping && row.grouping !== '(none)' ? row.grouping.split('\\').filter(Boolean) : [];
+        const filed = (made: ImportItem): ImportItem => (path.length ? { ...made, folder: path } : made);
         if (row.url === 'http://sn') {
-            return secureNote(name, row.extra ?? '', folder);
+            return filed(secureNote(name, row.extra ?? '', []));
         }
 
         const login = item('login', name, {
@@ -73,9 +75,9 @@ export function readLastpass(rows: string[][]): ImportFile {
             // LastPass writes "http://" for a login without an address.
             url: row.url === 'http://' ? '' : row.url ?? '',
             note: row.extra ?? '',
-        }, folder);
+        });
 
-        return [login, ...authenticator(name, row.totp ?? '', row.username ?? '')];
+        return [login, ...authenticator(name, row.totp ?? '', row.username ?? '')].map(filed);
     });
 
     return { source: 'LastPass', items, warnings: ['A LastPass file holds no attachments and no password history.'] };

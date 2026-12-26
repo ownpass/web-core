@@ -3,6 +3,8 @@ export interface ImportItem {
     type: string;
     name: string;
     fields: Record<string, string>;
+    /** The names of the folders to put it in, from the top down. */
+    folder?: string[];
     /** Payload keys an OwnPass file carried that this client does not know. */
     extra?: Record<string, unknown>;
 }

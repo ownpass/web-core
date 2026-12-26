@@ -18,7 +18,8 @@ export function readOwnpass(data: Record<string, unknown>): ImportFile {
         }
         const fields = Object.fromEntries(Object.entries(raw.fields).filter((entry): entry is [string, string] => typeof entry[1] === 'string' && entry[1] !== ''));
         const extra = Object.fromEntries(Object.entries(isObject(raw.extra) ? raw.extra : {}).filter(([key]) => !OWN_KEYS.includes(key)));
-        items.push({ type: raw.type, name: raw.name, fields, ...(Object.keys(extra).length ? { extra } : {}) });
+        const folder = list(raw.folder).filter((part): part is string => typeof part === 'string' && part !== '');
+        items.push({ type: raw.type, name: raw.name, fields, ...(folder.length ? { folder } : {}), ...(Object.keys(extra).length ? { extra } : {}) });
     }
 
     return { source: 'OwnPass', items, warnings: damaged ? [`${count(damaged, 'item')} in the file could not be understood and will be left out.`] : [] };

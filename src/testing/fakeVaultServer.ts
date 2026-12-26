@@ -64,6 +64,8 @@ export async function makeUser(name: string): Promise<TestUser> {
 /** The record, share and directory endpoints of openapi.yaml of ownpass/spec, as far as the client uses them. */
 export class FakeVaultServer {
     records = new Map<string, StoredRecord>();
+    /** The folder document of each account. */
+    folders = new Map<string, { data: string; revision: number }>();
     grants: StoredGrant[] = [];
     /** A public key this server hands out instead of the real one of an account. */
     forgedKeys = new Map<string, string>();
@@ -197,6 +199,14 @@ export class FakeVaultServer {
         this.log.push(`${method} ${target.pathname}`);
 
         const account = this.accounts.get(me);
+        if (target.pathname === '/v1/account/folders') {
+            const stored = this.folders.get(me);
+            if (method === 'GET') return json(200, stored ?? { data: null, revision: 0 });
+            if (body.expectedRevision !== (stored?.revision ?? 0)) return problem(412, 'revision_conflict');
+            this.folders.set(me, { data: body.data, revision: body.expectedRevision + 1 });
+
+            return json(200, { revision: body.expectedRevision + 1 });
+        }
         if (target.pathname === '/v1/account/keys') return account ? json(200, account.keys) : problem(404, 'not_found');
         if (target.pathname === '/v1/auth/recovery') {
             return account && body.recoveryAuthKey === account.recoveryAuthKey

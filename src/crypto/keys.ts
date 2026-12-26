@@ -32,6 +32,7 @@ export function uuidv7(now = Date.now()): string {
 export const aad = {
     vaultKey: (accountId: string) => `ownpass/v1/vault-key:${accountId}`,
     recoveryVaultKey: (accountId: string) => `ownpass/v1/recovery-vault-key:${accountId}`,
+    folders: (accountId: string) => `ownpass/v1/folders:${accountId}`,
     privateKey: (accountId: string) => `ownpass/v1/account-private-key:${accountId}`,
     itemKey: (ownerId: string, recordId: string) => `ownpass/v1/item-key:${ownerId}:${recordId}`,
     itemData: (ownerId: string, recordId: string) => `ownpass/v1/item-data:${ownerId}:${recordId}`,

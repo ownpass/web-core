@@ -11,7 +11,11 @@ export interface Payload {
 
 /** UTF-8 JSON followed by spaces up to a multiple of 256 bytes. */
 export function padPayload(payload: Payload): Uint8Array {
-    const json = utf8(JSON.stringify(payload));
+    return padBytes(JSON.stringify(payload));
+}
+
+export function padBytes(text: string): Uint8Array {
+    const json = utf8(text);
     const size = Math.max(256, Math.ceil(json.length / 256) * 256);
     const out = new Uint8Array(size).fill(0x20);
     out.set(json);

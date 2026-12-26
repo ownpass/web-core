@@ -99,6 +99,9 @@ kbd { border: 1px solid var(--line); border-radius: 4px; color: var(--muted); fo
 
 /* List and detail */
 .side { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.folder-bar { align-items: center; display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px 0; }
+.folder-bar nav { flex-basis: 100%; overflow-wrap: anywhere; }
+.folder-bar nav button { background: none; border: 0; color: inherit; cursor: pointer; font: inherit; padding: 0; text-decoration: underline; }
 .list { align-content: start; display: grid; flex: 1; grid-template-columns: minmax(0, 1fr); gap: 8px; overflow: auto; padding: 8px; }
 .type-filter { display: none; margin: 8px 8px 0; }
 .rows { margin: 24px 0; }

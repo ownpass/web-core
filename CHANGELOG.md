@@ -6,7 +6,14 @@ All notable changes to OwnPass web core are listed here. The format is based on
 
 ## [Unreleased]
 
+### Added
+
+- Folders: `Folders` keeps them in one encrypted document per account. Export carries them, and import makes them.
+
 ### Changed
+
+- `buildExport` takes the folders as its second argument.
+- LastPass folders and Proton Pass vaults are imported as folders.
 
 - No website icons are asked for when the account turned them off.
 

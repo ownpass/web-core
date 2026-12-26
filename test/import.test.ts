@@ -92,8 +92,8 @@ describe('readImportFile: LastPass', () => {
 
         const file = await readImportFile(bytes(source));
 
-        expect(file.items).toEqual([{ type: 'login', name: 'Mail', fields: { username: 'ann', password: 'hunter2', url: 'https://example.com', note: 'a note\nFolder: Work' } },
-            { type: 'mfa', name: 'Mail', fields: { otp: 'JBSWY3DPEHPK3PXP', account: 'ann' } }]);
+        expect(file.items).toEqual([{ type: 'login', name: 'Mail', fields: { username: 'ann', password: 'hunter2', url: 'https://example.com', note: 'a note' }, folder: ['Work'] },
+            { type: 'mfa', name: 'Mail', fields: { otp: 'JBSWY3DPEHPK3PXP', account: 'ann' }, folder: ['Work'] }]);
     });
 
     it('turns a credit card note into a card', async () => {
@@ -211,7 +211,7 @@ describe('runImport', () => {
 
         const result = await runImport(vault, items, { unlocked: () => true });
 
-        expect(result).toEqual({ added: 5, failed: [], remaining: 0 });
+        expect(result).toEqual({ added: 5, failed: [], remaining: 0, unfiled: false });
         expect(vault.items.size).toBe(5);
     });
 
@@ -230,5 +230,16 @@ describe('runImport', () => {
 
         expect(result.failed).toHaveLength(3);
         expect(result.remaining).toBe(2);
+    });
+});
+
+describe('readImportFile: Proton Pass vaults', () => {
+    it('makes a folder of each vault when there are several', async () => {
+        const item = { state: 1, data: { type: 'note', metadata: { name: 'N', note: 'x' }, content: {} } };
+        const source = JSON.stringify({ vaults: { a: { name: 'Home', items: [item] }, b: { name: 'Work', items: [item] } } });
+
+        const file = await readImportFile(bytes(source));
+
+        expect(file.items.map((i) => i.folder)).toEqual([['Home'], ['Work']]);
     });
 });
