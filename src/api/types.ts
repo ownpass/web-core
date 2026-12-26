@@ -8,6 +8,8 @@ export interface Account {
     role: 'user' | 'admin';
     status: 'active' | 'invited' | 'inactive';
     mfaEnabled: boolean;
+    /** Missing on a server without the setting, which means on. */
+    websiteIcons?: boolean;
     publicKey: string;
     createdAt: string;
 }

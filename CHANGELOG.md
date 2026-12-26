@@ -6,6 +6,10 @@ All notable changes to OwnPass web core are listed here. The format is based on
 
 ## [Unreleased]
 
+### Changed
+
+- No website icons are asked for when the account turned them off.
+
 ## [0.5.1] - 2026-12-24
 
 ### Fixed

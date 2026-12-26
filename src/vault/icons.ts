@@ -1,5 +1,5 @@
 import type { ApiClient } from '../api/client.ts';
-import type { ServerInfo } from '../api/types.ts';
+import type { Account, ServerInfo } from '../api/types.ts';
 import { safeUrl } from './itemTypes.ts';
 
 /** The domain whose icon belongs to a website field. A bare host such as "example.com" counts. */
@@ -44,8 +44,20 @@ export class SiteIcons {
         return icon;
     }
 
+    /** The server does icons, and the account did not turn them off. When unsure, no domain is told. */
+    private async wanted(): Promise<boolean> {
+        try {
+            const info = await this.api.get<ServerInfo>('/v1/server', { credential: 'none' });
+            if (info.icons !== true) return false;
+
+            return (await this.api.get<Account>('/v1/account')).websiteIcons !== false;
+        } catch {
+            return false;
+        }
+    }
+
     private async fetch(domain: string): Promise<string | null> {
-        this.enabled ??= this.api.get<ServerInfo>('/v1/server', { credential: 'none' }).then((info) => info.icons === true, () => false);
+        this.enabled ??= this.wanted();
         if (!await this.enabled) return null;
 
         if (this.running >= PARALLEL) await new Promise<void>((resolve) => this.waiting.push(resolve));

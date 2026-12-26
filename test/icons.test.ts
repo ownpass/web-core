@@ -3,10 +3,11 @@ import { ApiClient } from '../src/api/client.ts';
 import { iconDomain, SiteIcons } from '../src/vault/icons.ts';
 
 /** A server that records which domains it was asked about. */
-function server(enabled: boolean) {
+function server(enabled: boolean, websiteIcons = true) {
     const asked: string[] = [];
     const api = new ApiClient(async (url, init) => {
         if (String(url).endsWith('/v1/server')) return Response.json({ icons: enabled });
+        if (String(url).endsWith('/v1/account')) return Response.json({ websiteIcons });
         asked.push((JSON.parse(String(init?.body)) as { domain: string }).domain);
 
         return Response.json({ icon: { type: 'image/png', data: 'aWNvbg==' } });
@@ -51,6 +52,19 @@ describe('SiteIcons.load', () => {
 
         const found = await new SiteIcons(api).load('https://example.com');
 
+        expect(found).toBeNull();
+        expect(asked).toEqual([]);
+    });
+
+    it('tells the server nothing when the account turned icons off', async () => {
+        // Arrange
+        const { api, asked } = server(true, false);
+        const icons = new SiteIcons(api);
+
+        // Act
+        const found = await icons.load('https://example.com');
+
+        // Assert
         expect(found).toBeNull();
         expect(asked).toEqual([]);
     });
